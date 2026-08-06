@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Shadowing Lab — 英会話シャドーイング練習</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#1d2433;        /* 深いインク色 */
+  --paper:#f7f5ef;      /* ノート紙 */
+  --line:#d8d3c4;       /* 罫線 */
+  --accent:#2f6f5e;     /* 深い緑（講師のペン） */
+  --accent-soft:#dcefe7;
+  --miss:#c94f4f;       /* 落とした単語 */
+  --miss-bg:#fbe4e4;
+  --extra:#b07d18;      /* 余分な単語 */
+  --extra-bg:#f7ecd2;
+  --radius:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:'Zen Kaku Gothic New',sans-serif;
+  background:var(--paper);
+  color:var(--ink);
+  -webkit-font-smoothing:antialiased;
+  display:flex;flex-direction:column;
+  max-width:560px;margin:0 auto;
+  min-height:100dvh;
+}
+.en{font-family:'Outfit','Zen Kaku Gothic New',sans-serif}
+
+header{
+  padding:18px 20px 12px;
+  border-bottom:2px solid var(--ink);
+  display:flex;align-items:baseline;gap:10px;
+}
+header h1{font-family:'Outfit';font-weight:800;font-size:1.25rem;letter-spacing:.02em}
+header .sub{font-size:.72rem;color:#6b6f7a;font-weight:500}
+
+main{flex:1;padding:20px;overflow-y:auto}
+
+.screen{display:none;animation:fadein .25s ease}
+.screen.active{display:block}
+@keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+label.field{display:block;margin-bottom:18px}
+label.field .name{font-size:.82rem;font-weight:700;margin-bottom:6px;display:flex;justify-content:space-between;align-items:baseline}
+label.field .hint{font-size:.7rem;color:#8a8d96;font-weight:400}
+
+select,input[type=text],input[type=number]{
+  width:100%;padding:12px 14px;font-size:1rem;
+  border:1.5px solid var(--line);border-radius:var(--radius);
+  background:#fff;color:var(--ink);font-family:inherit;
+  appearance:none;
+}
+select:focus,input:focus{outline:2px solid var(--accent);outline-offset:1px}
+
+.level-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.level-grid button{
+  padding:12px 0;border:1.5px solid var(--line);border-radius:10px;
+  background:#fff;font-family:'Outfit';font-weight:600;font-size:.95rem;
+  color:#7a7e88;cursor:pointer;transition:.15s;
+}
+.level-grid button.sel{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+input[type=range]{width:100%;accent-color:var(--accent)}
+.speed-val{font-family:'Outfit';font-weight:600;color:var(--accent)}
+
+.btn{
+  display:block;width:100%;padding:15px;border:none;border-radius:var(--radius);
+  font-family:inherit;font-size:1rem;font-weight:700;cursor:pointer;
+  transition:transform .1s;
+}
+.btn:active{transform:scale(.98)}
+.btn-primary{background:var(--ink);color:#fff}
+.btn-accent{background:var(--accent);color:#fff}
+.btn-ghost{background:transparent;border:1.5px solid var(--line);color:var(--ink)}
+.btn-row{display:flex;gap:10px;margin-top:14px}
+.btn-row .btn{flex:1}
+.btn:disabled{opacity:.45;cursor:default}
+
+.note{font-size:.72rem;color:#8a8d96;line-height:1.7;margin-top:16px;
+  padding:12px 14px;background:#fff;border:1px dashed var(--line);border-radius:10px}
+
+/* 練習画面 */
+.qbadge{font-family:'Outfit';font-weight:800;font-size:.8rem;letter-spacing:.12em;
+  color:var(--accent);text-transform:uppercase;margin-bottom:6px}
+.phase{
+  background:#fff;border:1.5px solid var(--line);border-radius:var(--radius);
+  padding:22px 18px;text-align:center;margin-bottom:16px;
+}
+.phase .status{font-size:1.05rem;font-weight:700;min-height:1.6em}
+.phase .detail{font-size:.78rem;color:#8a8d96;margin-top:6px}
+
+.pulse{
+  width:64px;height:64px;border-radius:50%;margin:14px auto 6px;
+  display:flex;align-items:center;justify-content:center;font-size:1.6rem;
+  background:var(--accent-soft);transition:.3s;
+}
+.pulse.rec{background:var(--miss-bg);animation:pulse 1.1s infinite}
+.pulse.speak{background:var(--accent-soft);animation:pulse 1.4s infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+@media (prefers-reduced-motion:reduce){.pulse{animation:none!important}}
+
+/* 結果カード：赤ペン添削風（このアプリの顔） */
+.result-card{background:#fff;border:1.5px solid var(--line);border-radius:var(--radius);
+  padding:18px;margin-bottom:14px}
+.result-card h3{font-size:.72rem;letter-spacing:.1em;color:#8a8d96;font-weight:700;margin-bottom:4px}
+.result-card p{line-height:1.8;margin-bottom:12px;font-size:.95rem}
+.result-card p:last-child{margin-bottom:0}
+.accuracy{font-family:'Outfit';font-weight:800;font-size:2.4rem;line-height:1}
+.accuracy small{font-size:1rem;font-weight:600;color:#8a8d96}
+
+.diff{line-height:2.1;font-size:1rem}
+.diff .ok{border-bottom:2px solid var(--accent-soft)}
+.diff .miss{background:var(--miss-bg);color:var(--miss);text-decoration:line-through;
+  padding:1px 5px;border-radius:5px;font-weight:600}
+.diff .extra{background:var(--extra-bg);color:var(--extra);padding:1px 5px;border-radius:5px;font-weight:600}
+.legend{font-size:.68rem;color:#8a8d96;margin-top:8px}
+.legend .miss,.legend .extra{font-size:.68rem}
+
+.ja-box{background:var(--accent-soft);border-radius:10px;padding:12px 14px;font-size:.88rem;
+  line-height:1.8;margin-top:10px;display:none}
+.ja-box.show{display:block}
+
+/* まとめ表 */
+table{width:100%;border-collapse:collapse;background:#fff;border:1.5px solid var(--line);
+  border-radius:var(--radius);overflow:hidden}
+th,td{padding:12px 14px;text-align:left;font-size:.9rem}
+th{background:var(--ink);color:#fff;font-size:.75rem;letter-spacing:.08em;font-weight:700}
+tr:not(:last-child) td{border-bottom:1px solid var(--line)}
+td.pct{font-family:'Outfit';font-weight:600;text-align:right}
+
+.spinner{width:26px;height:26px;border:3px solid var(--line);border-top-color:var(--accent);
+  border-radius:50%;margin:0 auto 10px;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.err{background:var(--miss-bg);color:var(--miss);padding:12px 14px;border-radius:10px;
+  font-size:.85rem;line-height:1.7;margin-top:12px;display:none}
+.err.show{display:block}
+</style>
+</head>
+<body>
+
+<header>
+  <h1 class="en">Shadowing Lab</h1>
+  <span class="sub">英会話シャドーイング練習</span>
+</header>
+
+<main>
+
+<!-- ===== 設定画面 ===== -->
+<section class="screen active" id="scr-setup">
+  <label class="field">
+    <span class="name">レベル（CEFR）<span class="hint">A1がやさしめ・C2が上級</span></span>
+    <div class="level-grid" id="levelGrid">
+      <button data-v="A1" class="sel en">A1</button><button data-v="A2" class="en">A2</button>
+      <button data-v="B1" class="en">B1</button><button data-v="B2" class="en">B2</button>
+      <button data-v="C1" class="en">C1</button><button data-v="C2" class="en">C2</button>
+    </div>
+  </label>
+
+  <label class="field">
+    <span class="name">読み上げ速度 <span class="speed-val en" id="speedVal">0.8×</span></span>
+    <input type="range" id="speed" min="0.5" max="1.5" step="0.1" value="0.8">
+  </label>
+
+  <label class="field">
+    <span class="name">問題数</span>
+    <select id="qcount">
+      <option>3</option><option selected>5</option><option>7</option><option>10</option>
+    </select>
+  </label>
+
+  <label class="field">
+    <span class="name">使いたい単語・フレーズ <span class="hint">カンマ区切り・空欄可</span></span>
+    <input type="text" id="words" placeholder="apple, business trip, schedule" class="en">
+  </label>
+
+  <button class="btn btn-primary" id="btnStart">練習を始める</button>
+
+  <div class="err" id="setupErr"></div>
+
+  <div class="note">
+    🎧 イヤホンの使用をおすすめします（スピーカー再生ですと、お手本の音声までマイクが拾ってしまいますの）。<br>
+    🎤 初回はマイクの使用許可を求められます。音声認識はChrome / Safari（iOS 14.5以降）に対応しています。<br>
+    📶 通信環境によりAI生成ができない場合は、自動で内蔵の例文セットに切り替わりますわ。
+  </div>
+</section>
+
+<!-- ===== 生成中 ===== -->
+<section class="screen" id="scr-loading">
+  <div class="phase">
+    <div class="spinner"></div>
+    <div class="status">問題を準備しております…</div>
+    <div class="detail">AIでの生成を試み、使えない場合は内蔵の例文に切り替えますわ</div>
+  </div>
+</section>
+
+<!-- ===== 練習画面 ===== -->
+<section class="screen" id="scr-practice">
+  <div class="qbadge en" id="qbadge">Q1 / 5</div>
+  <div class="phase">
+    <div class="pulse" id="pulse">🎧</div>
+    <div class="status" id="phaseStatus">準備ができましたら開始してくださいませ</div>
+    <div class="detail" id="phaseDetail">質問が2回流れたあと、お手本と一緒に発話します</div>
+    <div class="detail en" id="liveText" style="margin-top:10px;min-height:1.4em;font-style:italic;color:#2f6f5e"></div>
+  </div>
+  <button class="btn btn-accent" id="btnGo">この問題を開始</button>
+  <div class="btn-row">
+    <button class="btn btn-ghost" id="btnQuit">練習を終了</button>
+  </div>
+</section>
+
+<!-- ===== 結果画面 ===== -->
+<section class="screen" id="scr-result">
+  <div class="qbadge en" id="rbadge">Q1 RESULT</div>
+
+  <div class="result-card">
+    <h3>一致率</h3>
+    <div class="accuracy en"><span id="accVal">0</span><small> %</small></div>
+  </div>
+
+  <div class="result-card">
+    <h3>質問文</h3><p class="en" id="rQ"></p>
+    <h3>講師の回答</h3><p class="en" id="rA"></p>
+    <h3>あなたの回答</h3><p class="en" id="rU"></p>
+    <h3>添削結果</h3>
+    <p class="diff en" id="rDiff"></p>
+    <div class="legend"><span class="miss">word</span> 言えなかった語　<span class="extra">word</span> 余分だった語</div>
+    <div class="ja-box" id="jaBox"></div>
+  </div>
+
+  <button class="btn btn-ghost" id="btnJa">日本語訳を表示</button>
+  <div class="btn-row">
+    <button class="btn btn-ghost" id="btnReview">復習する</button>
+    <button class="btn btn-primary" id="btnNext">次へ</button>
+  </div>
+</section>
+
+<!-- ===== 総合結果 ===== -->
+<section class="screen" id="scr-final">
+  <div class="qbadge en">SUMMARY</div>
+  <div class="result-card">
+    <h3>レベル</h3>
+    <p class="en" id="fLevel" style="font-weight:700"></p>
+    <table>
+      <thead><tr><th>問題</th><th style="text-align:right">一致率</th></tr></thead>
+      <tbody id="fBody"></tbody>
+    </table>
+  </div>
+  <button class="btn btn-accent" id="btnAgain">同じ条件でもう一度</button>
+  <div class="btn-row">
+    <button class="btn btn-ghost" id="btnReset">条件を変える</button>
+  </div>
+</section>
+
+</main>
+
+<script>
+/* ================= 状態 ================= */
+const S = {
+  level:'A1', speed:0.8, count:5, words:null,
+  qa:[], idx:0, results:[], userText:'', translations:{}, offline:false
+};
+const $ = id => document.getElementById(id);
+const show = id => {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  $(id).classList.add('active');
+};
+
+/* ================= 設定UI ================= */
+$('levelGrid').addEventListener('click', e=>{
+  if(e.target.tagName!=='BUTTON') return;
+  document.querySelectorAll('#levelGrid button').forEach(b=>b.classList.remove('sel'));
+  e.target.classList.add('sel');
+  S.level = e.target.dataset.v;
+});
+$('speed').addEventListener('input', e=>{
+  S.speed = parseFloat(e.target.value);
+  $('speedVal').textContent = S.speed.toFixed(1)+'×';
+});
+
+/* ================= Claude API ================= */
+async function callClaude(prompt, maxTokens=1000){
+  let res;
+  try{
+    res = await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-6',
+        max_tokens:maxTokens,
+        messages:[{role:'user',content:prompt}]
+      })
+    });
+  }catch(networkErr){
+    throw new Error('通信エラー（fetch失敗）: '+networkErr.message);
+  }
+  if(!res.ok){
+    let bodyText='';
+    try{ bodyText = await res.text(); }catch(_){}
+    throw new Error('APIエラー status='+res.status+' body='+bodyText.slice(0,300));
+  }
+  const data = await res.json();
+  if(!data || !Array.isArray(data.content)){
+    throw new Error('APIレスポンス形式エラー: '+JSON.stringify(data).slice(0,300));
+  }
+  return data.content.map(c=>c.text||'').join('');
+}
+
+async function generateQA(){
+  const wordLine = S.words
+    ? `Use the following words/phrases in the answers: ${S.words}.`
+    : 'Use common vocabulary appropriate for the CEFR level.';
+  const prompt =
+`You are an English teacher using the Callan Method.
+Generate ${S.count} question-and-answer pairs for speaking practice.
+Requirements:
+- CEFR Level: ${S.level}
+- Each answer must be one complete sentence.
+- Use American English.
+- ${wordLine}
+Respond ONLY with a JSON array, no markdown fences, no explanations:
+[{"q":"question 1","a":"answer 1"}, ...]`;
+  const text = await callClaude(prompt, 1500);
+  let clean = text.replace(/```json|```/g,'').trim();
+  const match = clean.match(/\[[\s\S]*\]/);
+  if(match) clean = match[0];
+  let arr;
+  try{
+    arr = JSON.parse(clean);
+  }catch(parseErr){
+    throw new Error('JSON解析失敗: '+parseErr.message+' / 応答: '+text.slice(0,200));
+  }
+  if(!Array.isArray(arr)||!arr.length) throw new Error('生成結果が空でした / 応答: '+text.slice(0,200));
+  return arr;
+}
+
+async function translatePair(q,a){
+  const prompt =
+`次の英語の質問文と回答文を、自然で分かりやすい日本語に翻訳してください。
+質問: ${q}
+回答: ${a}
+以下の形式のみで出力してください:
+質問: （日本語訳）
+回答: （日本語訳）`;
+  return await callClaude(prompt, 400);
+}
+
+/* ================= 音声（TTS / 認識） ================= */
+const hasTTS = (typeof window.speechSynthesis !== 'undefined');
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const hasSTT = !!SR;
+
+let voices = [];
+function loadVoices(){ if(hasTTS) voices = window.speechSynthesis.getVoices(); }
+if(hasTTS){
+  loadVoices();
+  if(window.speechSynthesis.onvoiceschanged!==undefined) window.speechSynthesis.onvoiceschanged = loadVoices;
+}
+
+function pickVoice(){
+  return voices.find(v=>v.lang==='en-US' && /female|samantha|karen|zira|jenny|aria/i.test(v.name))
+      || voices.find(v=>v.lang==='en-US')
+      || voices.find(v=>v.lang.startsWith('en'))
+      || null;
+}
+function speak(text, rate=1.0){
+  return new Promise((resolve)=>{
+    if(!hasTTS){ resolve(); return; }
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang='en-US'; u.rate=rate;
+    const v = pickVoice(); if(v) u.voice=v;
+    u.onend=resolve; u.onerror=resolve;
+    window.speechSynthesis.speak(u);
+  });
+}
+
+function recognizeWhile(promiseOfSpeech){
+  return new Promise((resolve)=>{
+    if(!hasSTT){ resolve({text:'', err:'not-supported'}); return; }
+    let finalText='', manualStop=false, lastErr='';
+    const rec = new SR();
+    rec.lang='en-US'; rec.continuous=true; rec.interimResults=true;
+    rec.onresult = e=>{
+      finalText='';
+      for(let i=0;i<e.results.length;i++){
+        finalText += e.results[i][0].transcript + ' ';
+      }
+      const lt = $('liveText'); if(lt) lt.textContent = finalText.trim() ? '“'+finalText.trim()+'”' : '';
+    };
+    rec.onerror = e=>{ lastErr = e.error || ''; };
+    // Androidのブラウザでは、話し始めが少し遅れると認識が
+    // 数秒で自動的に終了してしまうことがあるため、
+    // こちらで終わらせた場合を除き、自動的に再開しますの。
+    rec.onend = ()=>{
+      if(manualStop) return;
+      try{ rec.start(); }catch(_){ /* 再開に失敗した場合はそのまま待機 */ }
+    };
+    const finish = ()=>{
+      if(manualStop) return;
+      manualStop = true;
+      try{ rec.stop(); }catch(_){}
+      setTimeout(()=>resolve({text:finalText.trim(), err:lastErr}),300);
+    };
+    try{ rec.start(); }catch(_){ resolve({text:'', err:'start-failed'}); return; }
+    promiseOfSpeech.then(()=> setTimeout(finish, 1800)); // 読み上げ後1.8秒の余白
+    setTimeout(finish, 30000); // 保険
+  });
+}
+
+/* ================= 比較（difflib相当） ================= */
+function tokenize(t){
+  return t.toLowerCase().replace(/[^\w\s']/g,'').split(/\s+/).filter(Boolean);
+}
+function lcsDiff(a,b){
+  const m=a.length,n=b.length;
+  const dp=Array.from({length:m+1},()=>new Array(n+1).fill(0));
+  for(let i=m-1;i>=0;i--)for(let j=n-1;j>=0;j--)
+    dp[i][j]= a[i]===b[j] ? dp[i+1][j+1]+1 : Math.max(dp[i+1][j],dp[i][j+1]);
+  const ops=[]; let i=0,j=0;
+  while(i<m&&j<n){
+    if(a[i]===b[j]){ops.push(['ok',a[i]]);i++;j++;}
+    else if(dp[i+1][j]>=dp[i][j+1]){ops.push(['miss',a[i]]);i++;}
+    else{ops.push(['extra',b[j]]);j++;}
+  }
+  while(i<m)ops.push(['miss',a[i++]]);
+  while(j<n)ops.push(['extra',b[j++]]);
+  const lcs=dp[0][0];
+  const ratio=(m+n)?(2*lcs/(m+n))*100:0;
+  return {ops, accuracy:Math.round(ratio*10)/10};
+}
+function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+
+/* ================= オフライン例文バンク =================
+   AI生成（Claude API呼び出し）が使えない環境（アプリを保存して
+   ブラウザで直接開いた場合など）でも練習できるよう、
+   レベル別の例文をあらかじめ内蔵しておりますの。 */
+const QA_BANK = {
+  A1:[
+    {q:"Do you have a car?", a:"Yes, I have a car.", qJa:"車を持っていますか。", aJa:"はい、車を持っています。"},
+    {q:"Is it sunny today?", a:"Yes, it is sunny today.", qJa:"今日は晴れていますか。", aJa:"はい、今日は晴れています。"},
+    {q:"What time is it now?", a:"It is eight o'clock now.", qJa:"今何時ですか。", aJa:"今は8時です。"},
+    {q:"Do you like coffee?", a:"Yes, I like coffee very much.", qJa:"コーヒーは好きですか。", aJa:"はい、コーヒーがとても好きです。"},
+    {q:"Where do you live?", a:"I live in Osaka.", qJa:"どこに住んでいますか。", aJa:"大阪に住んでいます。"},
+    {q:"How many children do you have?", a:"I have two children.", qJa:"お子さんは何人いますか。", aJa:"子供が二人います。"}
+  ],
+  A2:[
+    {q:"What did you do last weekend?", a:"I washed my car and relaxed at home.", qJa:"先週末は何をしましたか。", aJa:"車を洗って、家でのんびりしました。"},
+    {q:"How often do you check your car's oil?", a:"I check the oil once a month.", qJa:"車のオイルはどのくらいの頻度で確認しますか。", aJa:"オイルは月に一回確認します。"},
+    {q:"What is your favorite hobby?", a:"My favorite hobby is fixing cars.", qJa:"一番好きな趣味は何ですか。", aJa:"一番好きな趣味は車の修理です。"},
+    {q:"How do you go to work every day?", a:"I usually drive to work every day.", qJa:"毎日どうやって通勤していますか。", aJa:"普段は車で通勤しています。"},
+    {q:"What did you have for breakfast?", a:"I had rice and miso soup for breakfast.", qJa:"朝食は何を食べましたか。", aJa:"朝食はご飯と味噌汁を食べました。"},
+    {q:"Do your children go to school?", a:"Yes, my older son is in elementary school.", qJa:"お子さんは学校に通っていますか。", aJa:"はい、長男は小学校に通っています。"}
+  ],
+  B1:[
+    {q:"Have you ever had a problem with your car engine?", a:"Yes, I once had a problem with the oil seal.", qJa:"車のエンジンで問題が起きたことはありますか。", aJa:"はい、以前オイルシールで問題が起きたことがあります。"},
+    {q:"What would you do if your car broke down on the highway?", a:"I would call a tow truck and wait safely.", qJa:"高速道路で車が故障したらどうしますか。", aJa:"レッカー車を呼んで安全に待ちます。"},
+    {q:"How has your job changed over the past few years?", a:"I moved from product development to sales a few years ago.", qJa:"過去数年でお仕事はどのように変わりましたか。", aJa:"数年前に開発から営業へ異動しました。"},
+    {q:"Why did you decide to learn English?", a:"I decided to learn English to communicate with our head office.", qJa:"なぜ英語を学ぼうと決めたのですか。", aJa:"本社と連絡を取るために英語を学ぶことにしました。"},
+    {q:"What do you usually do to relax after work?", a:"I usually work on my car or spend time with my family.", qJa:"仕事の後、リラックスするために何をしますか。", aJa:"たいてい車をいじったり、家族と過ごしたりします。"},
+    {q:"What kind of company would you like to work for in the future?", a:"I would like to work for a stable scientific instrument company.", qJa:"将来どのような会社で働きたいですか。", aJa:"安定した科学系測定機器の会社で働きたいです。"}
+  ],
+  B2:[
+    {q:"Could you tell me about a recent business trip you took?", a:"I recently traveled to Tokyo for a client meeting.", qJa:"最近の出張についてお話しいただけますか。", aJa:"最近、顧客との打ち合わせのため東京へ出張しました。"},
+    {q:"How do you usually prepare for a meeting with overseas colleagues?", a:"I review the agenda and prepare key vocabulary in advance.", qJa:"海外の同僚との会議にはどのように準備しますか。", aJa:"議題を確認し、事前に重要な語彙を準備します。"},
+    {q:"What challenges have you faced during the company's acquisition?", a:"The biggest challenge has been uncertainty about job security.", qJa:"会社の買収の間、どのような課題に直面しましたか。", aJa:"一番の課題は雇用の安定に関する不安でした。"},
+    {q:"How would you explain your product's advantages to a new client?", a:"I would focus on its accuracy and long-term reliability.", qJa:"新しい顧客に製品の強みをどう説明しますか。", aJa:"精度と長期的な信頼性に焦点を当てて説明します。"},
+    {q:"What steps do you take to build trust with a customer?", a:"I listen carefully and follow up on every request quickly.", qJa:"顧客との信頼関係を築くために何をしていますか。", aJa:"丁寧に話を聞き、依頼にはすぐに対応します。"},
+    {q:"How do you handle a tight delivery schedule?", a:"I communicate early and adjust the schedule with the team.", qJa:"厳しい納期にはどう対応しますか。", aJa:"早めに連絡を取り、チームでスケジュールを調整します。"}
+  ],
+  C1:[
+    {q:"What factors do you consider before switching to a new employer?", a:"I weigh job stability, growth potential, and the working environment.", qJa:"転職を考える際、どのような要素を重視しますか。", aJa:"雇用の安定性、成長性、職場環境を比較検討します。"},
+    {q:"How would you negotiate a lower price with a demanding customer?", a:"I would highlight the product's value rather than simply lowering the price.", qJa:"強気な顧客との価格交渉をどう進めますか。", aJa:"単に値下げするのではなく、製品の価値を強調します。"},
+    {q:"What impact has the acquisition had on your team's morale?", a:"It has created some anxiety, but also new opportunities for growth.", qJa:"買収はチームの士気にどのような影響を与えましたか。", aJa:"多少の不安はありますが、新たな成長の機会にもなっています。"},
+    {q:"How do you differentiate your instruments from competitors?", a:"We emphasize superior technical support and long-term reliability.", qJa:"競合他社と製品をどう差別化しますか。", aJa:"優れた技術サポートと長期的な信頼性を重視しています。"},
+    {q:"What would you say is your greatest strength as a salesperson?", a:"My greatest strength is building long-term trust with technical customers.", qJa:"営業担当者としての一番の強みは何ですか。", aJa:"技術系の顧客と長期的な信頼関係を築けることです。"},
+    {q:"How do you approach a quarterly business review with headquarters?", a:"I present clear data and connect it to next quarter's action plan.", qJa:"本社との四半期business reviewにはどう取り組みますか。", aJa:"明確なデータを示し、次期の行動計画に結び付けます。"}
+  ],
+  C2:[
+    {q:"To what extent should a company prioritize short-term profit over long-term stability?", a:"A balanced approach usually outperforms either extreme in the long run.", qJa:"企業は短期的な利益と長期的な安定のどちらを重視すべきでしょうか。", aJa:"どちらかに偏らないバランスの取れた方針が、長期的には最も成果を上げる傾向があります。"},
+    {q:"How would you persuade a skeptical stakeholder to approve a new strategy?", a:"I would present concrete data alongside a clear risk mitigation plan.", qJa:"懐疑的な関係者に新しい戦略を承認してもらうにはどうしますか。", aJa:"具体的なデータと明確なリスク軽減策を併せて提示します。"},
+    {q:"What is your perspective on the trade-offs of an international acquisition?", a:"It often brings resources and stability, but can also erode local autonomy.", qJa:"国際的な買収の利点と代償についてどうお考えですか。", aJa:"資源と安定をもたらす一方、現地の自主性が薄れることもあります。"},
+    {q:"How do you manage ambiguity when your company's future ownership is uncertain?", a:"I focus on what I can control and keep communication transparent with my team.", qJa:"自社の将来のオーナーシップが不確かな状況でどのように曖昧さに対処しますか。", aJa:"自分がコントロールできることに集中し、チームとの対話を透明に保ちます。"},
+    {q:"What subtle cultural differences have you noticed working with APAC headquarters?", a:"Decision-making tends to be more centralized and formally documented.", qJa:"APAC本社と仕事をする中で気づいた文化的な違いはありますか。", aJa:"意思決定がより中央集権的で、正式な文書に基づく傾向があります。"},
+    {q:"How would you articulate the long-term value proposition of your instruments?", a:"They provide critical, defensible data that reduces risk in material development.", qJa:"機器の長期的な価値をどのように説明しますか。", aJa:"材料開発におけるリスクを減らす、根拠のある重要なデータを提供します。"}
+  ]
+};
+
+function shuffle(arr){
+  for(let i=arr.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [arr[i],arr[j]]=[arr[j],arr[i]];
+  }
+  return arr;
+}
+
+function pickFromBank(){
+  let pool = shuffle(QA_BANK[S.level].slice());
+  if(S.words){
+    const words = S.words.toLowerCase().split(',').map(w=>w.trim()).filter(Boolean);
+    pool.sort((x,y)=>{
+      const xm = words.some(w=> (x.q+' '+x.a).toLowerCase().includes(w)) ? 1 : 0;
+      const ym = words.some(w=> (y.q+' '+y.a).toLowerCase().includes(w)) ? 1 : 0;
+      return ym - xm;
+    });
+  }
+  let picked = pool.slice(0, S.count);
+  // 内蔵の例文数が問題数より少ない場合は繰り返して埋める
+  while(picked.length < S.count){
+    picked = picked.concat(pool.slice(0, S.count - picked.length));
+  }
+  return picked.map(p=>({q:p.q, a:p.a, qJa:p.qJa, aJa:p.aJa}));
+}
+
+async function getQuestions(){
+  try{
+    const arr = await generateQA();
+    S.offline = false;
+    return arr;
+  }catch(e){
+    console.warn('AI生成に失敗したため、オフライン例文を使用します:', e.message);
+    S.offline = true;
+    return pickFromBank();
+  }
+}
+
+/* ================= フロー ================= */
+$('btnStart').addEventListener('click', async ()=>{
+  S.count = parseInt($('qcount').value);
+  const w = $('words').value.trim();
+  S.words = w ? w : null;
+  $('setupErr').classList.remove('show');
+  show('scr-loading');
+  try{
+    S.qa = await getQuestions();
+    S.results=[]; S.translations={}; S.idx=0;
+    startQuestion();
+  }catch(e){
+    show('scr-setup');
+    console.error(e);
+    $('setupErr').textContent='問題の準備に失敗いたしました。詳細：'+e.message;
+    $('setupErr').classList.add('show');
+  }
+});
+
+function startQuestion(){
+  $('qbadge').textContent = `Q${S.idx+1} / ${S.qa.length}` + (S.offline ? '　·　オフライン例文' : '');
+  $('pulse').className='pulse'; $('pulse').textContent='🎧';
+  $('phaseStatus').textContent='準備ができましたら開始してくださいませ';
+  $('phaseDetail').textContent='質問が2回流れたあと、お手本と一緒に発話します';
+  $('btnGo').disabled=false;
+  show('scr-practice');
+}
+
+$('btnGo').addEventListener('click', async ()=>{
+  const {q,a} = S.qa[S.idx];
+  $('btnGo').disabled=true;
+  $('liveText').textContent='';
+
+  // 認識が始まってからマイク許可を求めると、その間の発話を
+  // 取り逃がしてしまうため、先に許可だけ済ませておきますの。
+  if(hasSTT){
+    try{
+      const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+      stream.getTracks().forEach(t=>t.stop());
+    }catch(_){
+      $('phaseStatus').textContent='マイクを使用できませんでした';
+      $('phaseDetail').textContent='マイクの許可が得られませんでした。ブラウザまたは端末の設定でマイクへのアクセスを許可してから、もう一度お試しくださいませ。';
+      $('btnGo').disabled=false;
+      return;
+    }
+  }
+
+  // 質問を2回読み上げ
+  $('pulse').className='pulse speak'; $('pulse').textContent='🔊';
+  $('phaseStatus').textContent='質問を読み上げております（1回目）';
+  $('phaseDetail').textContent='聞き取りに集中なさってくださいね';
+  await speak(q, 1.0);
+  $('phaseStatus').textContent='質問を読み上げております（2回目）';
+  await speak(q, 1.0);
+
+  // シャドーイング：回答読み上げ＋同時録音
+  $('pulse').className='pulse rec'; $('pulse').textContent='🎤';
+  $('phaseStatus').textContent='お手本と一緒に発話してください';
+  $('phaseDetail').textContent='録音中…お手本が終わっても少しの間は録音が続きます';
+  const speech = speak(a, S.speed);
+  const rec = await recognizeWhile(speech);
+  S.userText = rec.text;
+  S.lastSttErr = rec.err;
+
+  showResult();
+});
+
+function showResult(){
+  const {q,a} = S.qa[S.idx];
+  const {ops, accuracy} = lcsDiff(tokenize(a), tokenize(S.userText));
+  $('rbadge').textContent = `Q${S.idx+1} RESULT`;
+  $('accVal').textContent = accuracy.toFixed(1);
+  $('rQ').textContent=q; $('rA').textContent=a;
+  if(S.userText){
+    $('rU').textContent = S.userText;
+  }else{
+    const hint = {
+      'not-allowed':'（マイクの許可が得られませんでした）',
+      'audio-capture':'（マイクにアクセスできませんでした。他のアプリで使用中かもしれません）',
+      'network':'（通信が不安定で認識できませんでした）',
+      'not-supported':'（この画面では音声認識がご利用いただけません）'
+    }[S.lastSttErr] || '（音声を認識できませんでした。もう少し大きな声でお試しくださいませ）';
+    $('rU').textContent = hint;
+  }
+  $('rDiff').innerHTML = ops.map(([t,w])=>`<span class="${t}">${esc(w)}</span>`).join(' ');
+  $('jaBox').classList.remove('show'); $('jaBox').textContent='';
+  $('btnJa').disabled=false; $('btnJa').textContent='日本語訳を表示';
+  S.currentAcc = accuracy;
+  show('scr-result');
+}
+
+$('btnJa').addEventListener('click', async ()=>{
+  const key=S.idx;
+  const item = S.qa[S.idx];
+  if(item.qJa && item.aJa){
+    const t = `質問: ${item.qJa}\n回答: ${item.aJa}`;
+    $('jaBox').textContent=t; $('jaBox').classList.add('show');
+    return;
+  }
+  if(S.translations[key]){
+    $('jaBox').textContent=S.translations[key];
+    $('jaBox').classList.add('show'); return;
+  }
+  $('btnJa').disabled=true; $('btnJa').textContent='翻訳中…';
+  try{
+    const {q,a}=item;
+    const t = await translatePair(q,a);
+    S.translations[key]=t;
+    $('jaBox').textContent=t; $('jaBox').classList.add('show');
+    $('btnJa').textContent='日本語訳を表示';
+  }catch(e){
+    $('btnJa').textContent='翻訳に失敗しました（再試行）';
+  }
+  $('btnJa').disabled=false;
+});
+
+$('btnReview').addEventListener('click', ()=> startQuestion());
+$('btnNext').addEventListener('click', ()=>{
+  S.results.push({no:S.idx+1, acc:S.currentAcc});
+  S.idx++;
+  if(S.idx < S.qa.length) startQuestion();
+  else showFinal();
+});
+$('btnQuit').addEventListener('click', ()=>{
+  if(S.results.length) showFinal(); else show('scr-setup');
+});
+
+function showFinal(){
+  $('fLevel').textContent = `CEFR Level : ${S.level}`;
+  $('fBody').innerHTML = S.results.map(r=>
+    `<tr><td class="en">Q${r.no}</td><td class="pct">${r.acc.toFixed(1)} %</td></tr>`).join('');
+  show('scr-final');
+}
+
+$('btnAgain').addEventListener('click', async ()=>{
+  show('scr-loading');
+  try{
+    S.qa = await getQuestions();
+    S.results=[]; S.translations={}; S.idx=0;
+    startQuestion();
+  }catch(e){ show('scr-setup'); }
+});
+$('btnReset').addEventListener('click', ()=> show('scr-setup'));
+
+/* 音声機能が使えない環境向けの案内 */
+if(!hasTTS){
+  $('setupErr').textContent='この画面（アプリ内のプレビュー）では読み上げ機能（speechSynthesis）がご利用いただけないようですわ。お手数ですが、右上の「⋮」メニューまたは共有メニューから「ブラウザで開く」を選ぶか、一度ファイルを保存してChromeブラウザで開き直してくださいませ。';
+  $('setupErr').classList.add('show');
+  $('btnStart').disabled = true;
+}else if(!hasSTT){
+  $('setupErr').textContent='この画面では音声認識（マイク）がご利用いただけないようですわ。Chromeブラウザ（Android）またはSafari（iOS 14.5以降）で開き直すと動作いたします。読み上げのみでしたらこのままでもお試しいただけます。';
+  $('setupErr').classList.add('show');
+}
+</script>
+</body>
+</html>

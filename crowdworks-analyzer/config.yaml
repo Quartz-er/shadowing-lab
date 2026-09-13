@@ -1,0 +1,64 @@
+# crowdworks-analyzer 設定ファイル
+# 変更してよい項目のみを外部化しています。コードの修正は不要です。
+
+categories:
+  # name: レポート上の表示名
+  # url : ログイン不要で閲覧できる公開の案件一覧ページURL
+  #       (クラウドワークスのカテゴリページをブラウザで開いてコピーしてください)
+  - name: "ライティング"
+    url: "https://crowdworks.jp/public/jobs/category/24?order=new"
+  - name: "データ入力"
+    url: "https://crowdworks.jp/public/jobs/category/70?order=new"
+  - name: "事務・カンタン作業"
+    url: "https://crowdworks.jp/public/jobs/category/8?order=new"
+
+# 一覧ページの1件分をどのHTML要素として取り出すか(CSSセレクタ)。
+# サイトのマークアップ変更や実際の構造確認結果に応じて、ここだけを書き換えてください。
+# 実装側(src/scraper.py)は selectors の値を読むだけで、ロジックには手を入れません。
+selectors:
+  job_card: "div.job_offer"          # 案件1件を表すカード要素
+  title: "a.job_offer-title"         # 案件タイトル(相対リンクを含む)
+  reward: ".job_offer-price"         # 報酬額の表示部分
+  job_type: ".job_offer-type"        # プロジェクト/コンペ/タスクの区分
+  body: ".job_offer-description"     # 一覧に表示される本文(概要)。詳細ページ本文を使う場合は fetch_detail_page を true に
+  next_page: "a.next_page"           # 次ページへのリンク(存在しなければ最終ページ)
+
+scraping:
+  user_agent: "CrowdWorksJobAnalyzer/1.0 (personal research tool; contact: quartz696@gmail.com)"
+  request_interval_sec: 3      # 同一ドメインへの連続リクエスト間隔(秒)
+  request_timeout_sec: 15
+  max_pages_per_category: 3    # 1カテゴリあたり最大何ページ辿るか
+  respect_robots_txt: true     # robots.txtでDisallowされているパスは取得しない
+  fetch_detail_page: false     # true: 各案件の詳細ページ本文も取得して判定に使う(リクエスト数が増える)
+
+# Claude API 呼び出し設定
+analysis:
+  model: "claude-sonnet-5"     # 判定に使うモデル。config変更のみで切替可能
+  max_body_chars: 4000         # 本文を渡す際の最大文字数(トークン節約のため切り詰め)
+
+# コスト計算用の単価(米ドル / 100万トークン)。Anthropic公式レート表に基づき手動更新してください。
+pricing:
+  claude-sonnet-5:
+    input_per_mtok: 2.00
+    output_per_mtok: 10.00
+  claude-opus-5:
+    input_per_mtok: 5.00
+    output_per_mtok: 25.00
+  claude-haiku-4-5:
+    input_per_mtok: 1.00
+    output_per_mtok: 5.00
+
+usd_jpy_rate: 155.0   # 粗利益を円換算する際の為替レート(手動更新)
+
+output:
+  dir: "output"
+  formats: ["csv", "xlsx"]   # csv / xlsx / 両方
+
+dedupe:
+  enabled: true
+  cache_file: "output/seen_jobs.json"   # 既出案件のURLのみを記録(個人情報は含めない)
+
+# 実行間隔の目安。runner.py自体はループしないため、この値は
+# cron/launchd/タスクスケジューラ側の設定を人間が行う際の参考値。
+schedule:
+  runs_per_day: 2
